@@ -510,6 +510,35 @@ export class RepositoryView extends React.Component<
       return this.renderStashedChangesContent()
     }
 
+    if (selection.kind === ChangesSelectionKind.DirectDiff) {
+      const { directDiffFile, directDiff } = selection
+
+      if (directDiffFile === null || directDiff === null) {
+        return null
+      }
+
+      return (
+        <Changes
+          repository={this.props.repository}
+          dispatcher={this.props.dispatcher}
+          file={directDiffFile}
+          diff={directDiff}
+          isCommitting={this.props.state.isCommitting}
+          imageDiffType={this.props.imageDiffType}
+          hideWhitespaceInDiff={this.props.hideWhitespaceInChangesDiff}
+          showSideBySideDiff={this.props.showSideBySideDiff}
+          showDiffCheckMarks={false} // Don't show check marks for direct diffs
+          onOpenBinaryFile={this.onOpenBinaryFile}
+          onOpenSubmodule={this.onOpenSubmodule}
+          onChangeImageDiffType={this.onChangeImageDiffType}
+          askForConfirmationOnDiscardChanges={
+            this.props.askForConfirmationOnDiscardChanges
+          }
+          onDiffOptionsOpened={this.onDiffOptionsOpened}
+        />
+      )
+    }
+
     const { selectedFileIDs, diff } = selection
 
     if (selectedFileIDs.length > 1) {

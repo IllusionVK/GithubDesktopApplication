@@ -107,6 +107,11 @@ export function updateChangedFiles(
       workingDirectory,
       selection: state.selection,
     }
+  } else if (state.selection.kind === ChangesSelectionKind.DirectDiff) {
+    return {
+      workingDirectory,
+      selection: state.selection,
+    }
   } else {
     return assertNever(
       state.selection,
@@ -321,7 +326,8 @@ export function updateConflictState(
  */
 export function selectWorkingDirectoryFiles(
   state: IChangesState,
-  files?: ReadonlyArray<WorkingDirectoryFileChange>
+  files?: ReadonlyArray<WorkingDirectoryFileChange>,
+  preserveDiff: boolean = false
 ): Pick<IChangesState, 'selection'> {
   let selectedFileIDs: Array<string>
 
@@ -347,7 +353,12 @@ export function selectWorkingDirectoryFiles(
     selection: {
       kind: ChangesSelectionKind.WorkingDirectory as ChangesSelectionKind.WorkingDirectory,
       selectedFileIDs,
-      diff: null,
+      diff:
+        preserveDiff && selectedFileIDs.length === 0
+          ? (state.selection.kind === ChangesSelectionKind.WorkingDirectory
+              ? state.selection.diff
+              : null)
+          : null,
     },
   }
 }

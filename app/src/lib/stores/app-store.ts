@@ -28,6 +28,7 @@ import {
   DiffSelection,
   DiffSelectionType,
   DiffType,
+  IDiff,
   ImageDiffType,
   ITextDiff,
 } from '../../models/diff'
@@ -187,6 +188,7 @@ import {
   getRemoteURL,
   getGlobalConfigPath,
   getFilesDiffText,
+  getSkipWorktreeFiles,
 } from '../git'
 import {
   installGlobalLFSFilters,
@@ -2642,6 +2644,13 @@ export class AppStore extends TypedBaseStore<IAppState> {
       conflictState: updateConflictState(state, status, this.statsStore),
     }))
 
+    // Load skip-worktree files
+    const skipWorktreeFiles = await getSkipWorktreeFiles(repository)
+    console.log('app-store _loadStatus - skipWorktreeFiles:', skipWorktreeFiles)
+    this.repositoryStateCache.updateChangesState(repository, () => ({
+      skipWorktreeFiles,
+    }))
+
     this.updateMultiCommitOperationConflictsIfFound(repository)
     await this.initializeMultiCommitOperationIfConflictsFound(
       repository,
@@ -2990,10 +2999,11 @@ export class AppStore extends TypedBaseStore<IAppState> {
    */
   public async _selectWorkingDirectoryFiles(
     repository: Repository,
-    files?: ReadonlyArray<WorkingDirectoryFileChange>
+    files?: ReadonlyArray<WorkingDirectoryFileChange>,
+    preserveDiff: boolean = false
   ): Promise<void> {
     this.repositoryStateCache.updateChangesState(repository, state =>
-      selectWorkingDirectoryFiles(state, files)
+      selectWorkingDirectoryFiles(state, files, preserveDiff)
     )
 
     this.updateMenuLabelsForSelectedRepository()
@@ -3219,6 +3229,26 @@ export class AppStore extends TypedBaseStore<IAppState> {
       this.statsStore.increment('stashViewedAfterCheckoutCount')
       this.hasUserViewedStash = true
     }
+  }
+
+  public async _selectDirectDiffFile(
+    repository: Repository,
+    file: WorkingDirectoryFileChange,
+    diff: IDiff
+  ): Promise<void> {
+    this.repositoryStateCache.update(repository, () => ({
+      selectedSection: RepositorySectionTab.Changes,
+    }))
+    this.repositoryStateCache.updateChangesState(repository, () => ({
+      selection: {
+        kind: ChangesSelectionKind.DirectDiff,
+        directDiffFile: file,
+        directDiff: diff,
+      },
+    }))
+
+    this.updateMenuLabelsForSelectedRepository()
+    this.emitUpdate()
   }
 
   private async updateChangesStashDiff(repository: Repository) {
@@ -3561,7 +3591,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
     // if we cannot get a valid status it's a good indicator that the repository
     // is in a bad state - let's mark it as missing here and give up on the
     // further work
-    const status = await this._loadStatus(repository)
+    const status = await this._loadStatus(repository, false)
     this.updateSidebarIndicator(repository, status)
 
     if (status === null) {
@@ -5074,6 +5104,29 @@ export class AppStore extends TypedBaseStore<IAppState> {
   ) {
     const gitStore = this.gitStoreCache.get(repository)
     await gitStore.discardChangesFromSelection(filePath, diff, selection)
+
+    return this._refreshRepository(repository)
+  }
+
+  /** Mark files as locally ignored (skip-worktree). */
+  public async _skipWorktree(
+    repository: Repository,
+    filePaths: ReadonlyArray<string>
+  ): Promise<void> {
+    const gitStore = this.gitStoreCache.get(repository)
+    await gitStore.skipWorktree(filePaths)
+
+    return this._refreshRepository(repository)
+  }
+
+
+  /** Remove skip-worktree flag from files. */
+  public async _noSkipWorktree(
+    repository: Repository,
+    filePaths: ReadonlyArray<string>
+  ): Promise<void> {
+    const gitStore = this.gitStoreCache.get(repository)
+    await gitStore.noSkipWorktree(filePaths)
 
     return this._refreshRepository(repository)
   }

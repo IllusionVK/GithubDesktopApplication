@@ -230,6 +230,57 @@
   }
 }
 
+.locally-ignored-files-header {
+  &.selected {
+    background-color: var(--box-background-color);
+    color: var(--text-color);
+  }
+
+  .chevron-expanded {
+    transform: rotate(90deg);
+  }
+
+  .chevron-collapsed {
+    transform: rotate(0deg);
+  }
+
+  .info-icon-container {
+    margin-left: auto;
+    margin-right: var(--spacing-half);
+    color: var(--text-secondary-color);
+
+    &:hover {
+      color: var(--text-color);
+    }
+  }
+}
+
+.locally-ignored-files-list {
+  border-top: var(--base-border);
+  background-color: var(--box-background-color);
+
+  .locally-ignored-file-item {
+    display: flex;
+    align-items: center;
+    min-height: 29px;
+    padding: 0 var(--spacing);
+    border-bottom: var(--base-border);
+
+    &:hover {
+      background-color: var(--box-selected-background-color);
+    }
+
+    &.selected {
+      background-color: var(--box-selected-active-background-color);
+      color: var(--box-selected-active-text-color);
+    }
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+}
+
 .undo-enter {
   max-height: 0;
   overflow: hidden;

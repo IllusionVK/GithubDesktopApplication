@@ -75,6 +75,8 @@ import {
   createBranch,
   updateRemoteHEAD,
   getRemoteHEAD,
+  skipWorktree,
+  noSkipWorktree,
 } from '../git'
 import { GitError as DugiteError } from '../../lib/git'
 import { GitError } from 'dugite'
@@ -1619,6 +1621,20 @@ export class GitStore extends BaseStore {
   ) {
     await this.performFailableOperation(() =>
       discardChangesFromSelection(this.repository, filePath, diff, selection)
+    )
+  }
+
+  /** Mark files as locally ignored (skip-worktree). */
+  public async skipWorktree(filePaths: ReadonlyArray<string>): Promise<void> {
+    await this.performFailableOperation(() =>
+      skipWorktree(this.repository, filePaths)
+    )
+  }
+
+  /** Remove skip-worktree flag from files. */
+  public async noSkipWorktree(filePaths: ReadonlyArray<string>): Promise<void> {
+    await this.performFailableOperation(() =>
+      noSkipWorktree(this.repository, filePaths)
     )
   }
 

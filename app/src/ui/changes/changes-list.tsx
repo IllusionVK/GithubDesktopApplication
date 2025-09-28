@@ -4,6 +4,7 @@ import * as Path from 'path'
 import { Dispatcher } from '../dispatcher'
 import { IMenuItem } from '../../lib/menu-item'
 import { revealInFileManager } from '../../lib/app-shell'
+import { PathText } from '../lib/path-text'
 import {
   WorkingDirectoryStatus,
   WorkingDirectoryFileChange,
@@ -212,6 +213,9 @@ interface IChangesListProps {
    */
   readonly coAuthors: ReadonlyArray<Author>
 
+  /** Files that are locally ignored (skip-worktree) */
+  readonly locallyIgnoredFiles: ReadonlyArray<string>
+
   /** The name of the currently selected external editor */
   readonly externalEditorLabel?: string
 
@@ -235,6 +239,7 @@ interface IChangesListProps {
 interface IChangesState {
   readonly selectedRows: ReadonlyArray<number>
   readonly focusedRow: number | null
+  readonly locallyIgnoredFilesExpanded: boolean
 }
 
 function getSelectedRowsFromProps(
@@ -265,6 +270,7 @@ export class ChangesList extends React.Component<
     this.state = {
       selectedRows: getSelectedRowsFromProps(props),
       focusedRow: null,
+      locallyIgnoredFilesExpanded: false,
     }
   }
 
@@ -390,6 +396,65 @@ export class ChangesList extends React.Component<
         )
       }
     }
+  }
+
+  private onLocallyIgnoreFiles = (files: ReadonlyArray<string>) => {
+    this.props.dispatcher.skipWorktree(this.props.repository, files)
+  }
+
+  private onUnIgnoreLocallyFiles = (files: ReadonlyArray<string>) => {
+    this.props.dispatcher.noSkipWorktree(this.props.repository, files)
+  }
+
+
+  private onLocallyIgnoredFileClick = async (filePath: string) => {
+
+    try {
+      // Import the direct path diff function
+      const { getWorkingDirectoryDiffForPath } = await import('../../lib/git')
+
+      // Get the diff directly using the file path
+      const diff = await getWorkingDirectoryDiffForPath(
+        this.props.repository,
+        filePath,
+        false // hideWhitespaceInDiff
+      )
+
+      // Create a synthetic WorkingDirectoryFileChange for display
+      const { WorkingDirectoryFileChange, AppFileStatusKind } = await import('../../models/status')
+      const { DiffSelection, DiffSelectionType } = await import('../../models/diff')
+
+      const fileStatus: import('../../models/status').PlainFileStatus = {
+        kind: AppFileStatusKind.Modified
+      }
+      const selection = DiffSelection.fromInitialSelection(DiffSelectionType.None)
+      const syntheticFile = new WorkingDirectoryFileChange(filePath, fileStatus, selection)
+
+      // Use the new direct diff selection
+      await this.props.dispatcher.selectDirectDiffFile(this.props.repository, syntheticFile, diff)
+
+      // console.log('Successfully showed diff for locally ignored file:', filePath)
+    } catch (error) {
+      console.error('Error showing diff for locally ignored file:', error)
+      alert(`Unable to show diff for ${filePath}.\n\nError: ${error.message}`)
+    }
+  }
+
+
+  private onLocallyIgnoredFileContextMenu = (
+    event: React.MouseEvent<HTMLDivElement>,
+    filePath: string
+  ) => {
+    event.preventDefault()
+
+    const items: IMenuItem[] = [
+      {
+        label: __DARWIN__ ? 'Remove from Ignore Locally' : 'Remove from ignore locally',
+        action: () => this.onUnIgnoreLocallyFiles([filePath]),
+      },
+    ]
+
+    showContextualMenu(items)
   }
 
   private getDiscardChangesMenuItemLabel = (files: ReadonlyArray<string>) => {
@@ -628,6 +693,25 @@ export class ChangesList extends React.Component<
           action: () => this.props.onIgnorePattern(`*${extension}`),
         })
       })
+
+    // Add separator and "Ignore Locally" item
+    items.push({ type: 'separator' })
+
+    console.log('Adding Ignore Locally menu item, paths.length:', paths.length)
+
+    if (paths.length === 1) {
+      items.push({
+        label: __DARWIN__ ? 'Ignore Locally' : 'Ignore locally',
+        action: () => this.onLocallyIgnoreFiles(paths),
+      })
+    } else {
+      items.push({
+        label: __DARWIN__
+          ? `Ignore ${paths.length} Files Locally`
+          : `Ignore ${paths.length} files locally`,
+        action: () => this.onLocallyIgnoreFiles(paths),
+      })
+    }
 
     if (paths.length > 1) {
       items.push(
@@ -950,6 +1034,12 @@ export class ChangesList extends React.Component<
     }
   }
 
+  private onLocallyIgnoredFilesClicked = () => {
+    this.setState({
+      locallyIgnoredFilesExpanded: !this.state.locallyIgnoredFilesExpanded,
+    })
+  }
+
   private renderStashedChanges() {
     if (this.props.stashEntry === null) {
       return null
@@ -974,6 +1064,62 @@ export class ChangesList extends React.Component<
         <div className="text">Stashed Changes</div>
         <Octicon symbol={octicons.chevronRight} />
       </button>
+    )
+  }
+
+  private renderLocallyIgnoredFiles() {
+    const { locallyIgnoredFiles } = this.props
+    const { locallyIgnoredFilesExpanded } = this.state
+
+    console.log('renderLocallyIgnoredFiles called with locallyIgnoredFiles:', locallyIgnoredFiles, 'length:', locallyIgnoredFiles.length)
+
+    if (locallyIgnoredFiles.length === 0) {
+      console.log('renderLocallyIgnoredFiles returning null because length is 0')
+      return null
+    }
+
+    console.log('renderLocallyIgnoredFiles rendering the component')
+
+    const className = classNames(
+      'stashed-changes-button',
+      'locally-ignored-files-header'
+    )
+
+    return (
+      <>
+        <button
+          className={className}
+          onClick={this.onLocallyIgnoredFilesClicked}
+          tabIndex={0}
+          aria-expanded={locallyIgnoredFilesExpanded}
+        >
+          <Octicon className="stack-icon" symbol={octicons.eyeClosed} />
+          <div className="text">
+            {locallyIgnoredFiles.length} locally ignored file{locallyIgnoredFiles.length === 1 ? '' : 's'}
+          </div>
+          <Octicon symbol={octicons.chevronRight} />
+        </button>
+        {locallyIgnoredFilesExpanded && this.renderLocallyIgnoredFilesList()}
+      </>
+    )
+  }
+
+  private renderLocallyIgnoredFilesList() {
+    const { locallyIgnoredFiles } = this.props
+
+    return (
+      <div className="locally-ignored-files-list">
+        {locallyIgnoredFiles.map((filePath, index) => (
+          <div
+            key={filePath}
+            className="locally-ignored-file-item"
+            onClick={() => this.onLocallyIgnoredFileClick(filePath)}
+            onContextMenu={event => this.onLocallyIgnoredFileContextMenu(event, filePath)}
+          >
+            <PathText path={filePath} />
+          </div>
+        ))}
+      </div>
     )
   }
 
@@ -1004,6 +1150,7 @@ export class ChangesList extends React.Component<
   }
 
   public render() {
+    console.log('ChangesList render - locallyIgnoredFiles:', this.props.locallyIgnoredFiles)
     const { workingDirectory, rebaseConflictState, isCommitting } = this.props
     const { files } = workingDirectory
 
@@ -1076,6 +1223,7 @@ export class ChangesList extends React.Component<
           />
         </div>
         {this.renderStashedChanges()}
+        {this.renderLocallyIgnoredFiles()}
         {this.renderCommitMessageForm()}
       </>
     )

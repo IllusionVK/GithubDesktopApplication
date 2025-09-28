@@ -17,6 +17,7 @@ export function createState<K extends keyof IChangesState>(
     },
     commitMessage: DefaultCommitMessage,
     showCoAuthoredBy: false,
+    skipWorktreeFiles: [],
     coAuthors: [],
     conflictState: null,
     stashEntry: null,

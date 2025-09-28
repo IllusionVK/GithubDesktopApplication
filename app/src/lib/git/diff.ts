@@ -9,6 +9,7 @@ import {
   AppFileStatusKind,
   SubmoduleStatus,
   CommittedFileChange,
+  PlainFileStatus,
 } from '../../models/status'
 import {
   DiffType,
@@ -397,6 +398,56 @@ export async function getWorkingDirectoryDiff(
   const lineEndingsChange = parseLineEndingsWarning(stderr)
 
   return buildDiff(stdout, repository, file, 'HEAD', 'HEAD', lineEndingsChange)
+}
+
+/**
+ * Get the diff for a file by path directly, bypassing the need for the file to be
+ * in the working directory status. This is used for files with --skip-worktree
+ * flag set, as git diff will still show differences even when status doesn't report
+ * the file as changed.
+ *
+ * @param repository The repository containing the file
+ * @param filePath The relative path to the file in the repository
+ * @param hideWhitespaceInDiff Whether to hide whitespace changes in the diff
+ */
+export async function getWorkingDirectoryDiffForPath(
+  repository: Repository,
+  filePath: string,
+  hideWhitespaceInDiff: boolean = false
+): Promise<IDiff> {
+  // Create a minimal FileChange object for the diff operation
+  // We assume the file is modified since we're showing a diff for it
+  const fileStatus: PlainFileStatus = {
+    kind: AppFileStatusKind.Modified
+  }
+  const fileChange = new FileChange(filePath, fileStatus)
+
+  // Use git diff with explicit comparison: HEAD version vs working directory version
+  // This works even for skip-worktree files
+  const relativePath = ensureRelativePath(filePath)
+  const args = [
+    'diff',
+    ...(hideWhitespaceInDiff ? ['-w'] : []),
+    '--no-ext-diff',
+    '--patch-with-raw',
+    '-z',
+    '--no-color',
+    `HEAD:${relativePath}`,
+    relativePath
+  ]
+
+  const successExitCodes = new Set([0])
+
+  const { stdout, stderr } = await git(
+    args,
+    repository.path,
+    'getWorkingDirectoryDiffForPath',
+    { successExitCodes, encoding: 'buffer' }
+  )
+
+  const lineEndingsChange = parseLineEndingsWarning(stderr)
+
+  return buildDiff(stdout, repository, fileChange, 'HEAD', 'HEAD', lineEndingsChange)
 }
 
 /**

@@ -453,6 +453,7 @@ export class ChangesSidebar extends React.Component<IChangesSidebarProps, {}> {
           stashEntry={this.props.changes.stashEntry}
           isShowingStashEntry={isShowingStashEntry}
           currentBranchProtected={currentBranchProtected}
+          locallyIgnoredFiles={this.props.changes.skipWorktreeFiles}
           shouldNudgeToCommit={this.props.shouldNudgeToCommit}
           commitSpellcheckEnabled={this.props.commitSpellcheckEnabled}
           showCommitLengthWarning={this.props.showCommitLengthWarning}

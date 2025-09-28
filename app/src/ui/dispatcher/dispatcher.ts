@@ -61,7 +61,7 @@ import { CloneRepositoryTab } from '../../models/clone-repository-tab'
 import { CloningRepository } from '../../models/cloning-repository'
 import { Commit, ICommitContext, CommitOneLine } from '../../models/commit'
 import { ICommitMessage } from '../../models/commit-message'
-import { DiffSelection, ImageDiffType, ITextDiff } from '../../models/diff'
+import { DiffSelection, IDiff, ImageDiffType, ITextDiff } from '../../models/diff'
 import { FetchType } from '../../models/fetch'
 import { GitHubRepository } from '../../models/github-repository'
 import { ManualConflictResolution } from '../../models/manual-conflict-resolution'
@@ -303,9 +303,14 @@ export class Dispatcher {
    */
   public selectWorkingDirectoryFiles(
     repository: Repository,
-    selectedFiles?: WorkingDirectoryFileChange[]
+    selectedFiles?: WorkingDirectoryFileChange[],
+    preserveDiff: boolean = false
   ): Promise<void> {
-    return this.appStore._selectWorkingDirectoryFiles(repository, selectedFiles)
+    return this.appStore._selectWorkingDirectoryFiles(
+      repository,
+      selectedFiles,
+      preserveDiff
+    )
   }
 
   /**
@@ -321,6 +326,19 @@ export class Dispatcher {
     file?: CommittedFileChange | null
   ): Promise<void> {
     return this.appStore._selectStashedFile(repository, file)
+  }
+
+  /**
+   * Selects a file for direct diff viewing, bypassing the working directory.
+   * This is used for files with --skip-worktree flag that aren't detected as
+   * changed by git status, but we still need to allow users to view their changes.
+   */
+  public selectDirectDiffFile(
+    repository: Repository,
+    file: WorkingDirectoryFileChange,
+    diff: IDiff
+  ): Promise<void> {
+    return this.appStore._selectDirectDiffFile(repository, file, diff)
   }
 
   /**
@@ -896,6 +914,23 @@ export class Dispatcher {
       diff,
       selection
     )
+  }
+
+  /** Mark files as locally ignored (skip-worktree). */
+  public async skipWorktree(
+    repository: Repository,
+    filePaths: ReadonlyArray<string>
+  ): Promise<void> {
+    return this.appStore._skipWorktree(repository, filePaths)
+  }
+
+
+  /** Remove skip-worktree flag from files. */
+  public async noSkipWorktree(
+    repository: Repository,
+    filePaths: ReadonlyArray<string>
+  ): Promise<void> {
+    return this.appStore._noSkipWorktree(repository, filePaths)
   }
 
   /** Start amending the most recent commit. */

@@ -314,6 +314,7 @@ function getInitialRepositoryState(): IRepositoryState {
       commitMessage: DefaultCommitMessage,
       coAuthors: [],
       showCoAuthoredBy: false,
+      skipWorktreeFiles: [],
       conflictState: null,
       stashEntry: null,
       currentBranchProtected: false,

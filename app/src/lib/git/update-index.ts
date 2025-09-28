@@ -167,3 +167,49 @@ export async function stageFiles(
     await applyPatchToIndex(repository, file)
   }
 }
+
+/**
+ * Mark files as locally ignored (skip-worktree).
+ * This tells Git to ignore changes to these files in the working directory.
+ *
+ * @param repository The repository
+ * @param paths Array of file paths to mark as skip-worktree
+ */
+export async function skipWorktree(
+  repository: Repository,
+  paths: ReadonlyArray<string>
+): Promise<void> {
+  if (paths.length === 0) {
+    return
+  }
+
+  const args = ['update-index', '--skip-worktree']
+
+  // Add all paths
+  args.push(...paths)
+
+  await git(args, repository.path, 'skipWorktree')
+}
+
+/**
+ * Remove the skip-worktree flag from files.
+ * This tells Git to stop ignoring changes to these files.
+ *
+ * @param repository The repository
+ * @param paths Array of file paths to remove from skip-worktree
+ */
+export async function noSkipWorktree(
+  repository: Repository,
+  paths: ReadonlyArray<string>
+): Promise<void> {
+  if (paths.length === 0) {
+    return
+  }
+
+  const args = ['update-index', '--no-skip-worktree']
+
+  // Add all paths
+  args.push(...paths)
+
+  await git(args, repository.path, 'noSkipWorktree')
+}

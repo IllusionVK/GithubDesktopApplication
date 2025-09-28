@@ -500,3 +500,31 @@ async function getConflictDetails(
     binaryFilePaths: new Array<string>(),
   }
 }
+
+/**
+ * Get the list of files marked as skip-worktree.
+ * Files marked with 'h' in the output are skip-worktree.
+ *
+ * @param repository The repository
+ * @returns Array of file paths that are marked as skip-worktree
+ */
+export async function getSkipWorktreeFiles(
+  repository: Repository
+): Promise<ReadonlyArray<string>> {
+  const result = await git(
+    ['ls-files', '-v'],
+    repository.path,
+    'getSkipWorktreeFiles'
+  )
+
+  const lines = result.stdout.split('\n').filter(line => line.trim() !== '')
+  // console.log('getSkipWorktreeFiles - all lines:', lines)
+
+  const skipWorktreeFiles = lines
+    .filter(line => line.startsWith('S '))
+    .map(line => line.substring(2)) // Remove the 'S ' prefix
+
+  // console.log('getSkipWorktreeFiles - filtered skip-worktree files:', skipWorktreeFiles)
+
+  return skipWorktreeFiles
+}

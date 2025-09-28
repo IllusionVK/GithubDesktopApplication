@@ -5,7 +5,7 @@ import { Repository, ILocalRepositoryState } from '../models/repository'
 import { Branch, IAheadBehind } from '../models/branch'
 import { Tip } from '../models/tip'
 import { Commit } from '../models/commit'
-import { CommittedFileChange, WorkingDirectoryStatus } from '../models/status'
+import { CommittedFileChange, WorkingDirectoryFileChange, WorkingDirectoryStatus } from '../models/status'
 import { CloningRepository } from '../models/cloning-repository'
 import { IMenu } from '../models/app-menu'
 import { IRemote } from '../models/remote'
@@ -694,6 +694,7 @@ export interface ICommitSelection {
 export enum ChangesSelectionKind {
   WorkingDirectory = 'WorkingDirectory',
   Stash = 'Stash',
+  DirectDiff = 'DirectDiff',
 }
 
 export type ChangesWorkingDirectorySelection = {
@@ -717,9 +718,20 @@ export type ChangesStashSelection = {
   readonly selectedStashedFileDiff: IDiff | null
 }
 
+export type ChangesDirectDiffSelection = {
+  readonly kind: ChangesSelectionKind.DirectDiff
+
+  /** The file for which we're showing a direct diff */
+  readonly directDiffFile: WorkingDirectoryFileChange | null
+
+  /** The diff for the direct diff file */
+  readonly directDiff: IDiff | null
+}
+
 export type ChangesSelection =
   | ChangesWorkingDirectorySelection
   | ChangesStashSelection
+  | ChangesDirectDiffSelection
 
 export interface IChangesState {
   readonly workingDirectory: WorkingDirectoryStatus
@@ -732,6 +744,9 @@ export interface IChangesState {
    * a commit (currently only supported for GH/GHE repositories)
    */
   readonly showCoAuthoredBy: boolean
+
+  /** Files that are locally ignored (skip-worktree) */
+  readonly skipWorktreeFiles: ReadonlyArray<string>
 
   /**
    * A list of authors (name, email pairs) which have been
